@@ -1,225 +1,616 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Observatoire EMAPE Daoukro</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Observatoire EMAPE — Daoukro (2015–2025)</title>
+
+  <!-- Configuration PWA & installation mobile (Android + iPhone / iOS) -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <!-- Balises spécifiques iPhone / iPad (Safari) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EMAPE Daoukro" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png" />
+
+  <!-- Feuille de style Leaflet -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+
   <style>
-    body { margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
-    #map { width: 100vw; height: 100vh; }
-    .panel {
-      position: absolute; top: 12px; right: 12px; z-index: 1000;
-      background: rgba(255, 255, 255, 0.96); padding: 15px; border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.3); max-width: 310px;
+    :root {
+      --bg-dark: #0f172a;
+      --panel-bg: rgba(15, 23, 42, 0.92);
+      --panel-border: rgba(148, 163, 184, 0.22);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --alert: #ef4444;
+      --alert-soft: rgba(239, 68, 68, 0.16);
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --radius: 12px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
-    h3 { margin: 0 0 8px 0; color: #1A365D; font-size: 15px; text-transform: uppercase; }
-    .btn-gps {
-      background-color: #2B6CB0; color: white; border: none; padding: 12px;
-      border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold;
-      font-size: 13px; transition: background 0.3s; margin-top: 10px;
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
     }
-    .btn-gps:hover { background-color: #2C5282; }
-    .alert-box {
-      position: absolute; bottom: 20px; left: 15px; z-index: 1000;
-      background: #FFF5F5; border: 2px solid #E53E3E; padding: 12px;
-      border-radius: 8px; max-width: 290px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
     }
-    .btn-alert {
-      background: #E53E3E; color: white; border: none; padding: 6px 10px;
-      border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: bold;
-      margin-top: 8px; width: 100%;
+
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
     }
-    #status { margin-top: 8px; font-size: 11px; color: #4A5568; font-weight: 500; }
-    .meta-maj { margin-top: 8px; font-size: 10px; color: #718096; }
+
+    /* Panneau supérieur : titre + indicateurs */
+    .top-bar {
+      position: absolute;
+      top: calc(12px + var(--safe-top));
+      left: 12px;
+      right: 12px;
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .header-card {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+
+    .header-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .app-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: var(--text-main);
+    }
+
+    .app-subtitle {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .status-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      white-space: nowrap;
+    }
+
+    .status-badge.offline {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .stat-box {
+      background: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .stat-label {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .stat-value {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-top: 2px;
+    }
+
+    .alert-banner {
+      pointer-events: auto;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(127, 29, 29, 0.92);
+      border: 1px solid rgba(248, 113, 113, 0.5);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      color: #fef2f2;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .alert-banner.visible {
+      display: flex;
+    }
+
+    /* Barre d'actions en bas : Alerte + GPS + Info */
+    .bottom-controls {
+      position: absolute;
+      bottom: calc(14px + var(--safe-bottom));
+      left: 12px;
+      right: 12px;
+      z-index: 500;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    button.action-btn {
+      appearance: none;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-main);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    button.action-btn:hover {
+      background: rgba(30, 41, 59, 0.98);
+    }
+
+    button.action-btn:active {
+      transform: scale(0.98);
+    }
+
+    button.action-btn.alert-btn {
+      background: rgba(185, 28, 28, 0.92);
+      border-color: rgba(252, 165, 165, 0.45);
+      color: #ffffff;
+    }
+
+    button.action-btn.gps-btn {
+      background: rgba(2, 132, 199, 0.92);
+      border-color: rgba(125, 211, 252, 0.45);
+      color: #ffffff;
+    }
+
+    .gps-readout {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+      max-width: 100%;
+    }
+
+    .gps-readout strong {
+      color: var(--text-main);
+    }
+
+    /* Adaptation grand écran */
+    @media (min-width: 768px) {
+      .top-bar {
+        max-width: 440px;
+        right: auto;
+      }
+
+      .bottom-controls {
+        left: 12px;
+        right: 12px;
+      }
+    }
   </style>
 </head>
 <body>
-  <div id="map"></div>
+  <div id="map" role="application" aria-label="Carte interactive des sites EMAPE de Daoukro"></div>
 
-  <div class="panel">
-    <h3>Observatoire EMAPE Daoukro</h3>
-    <p style="font-size: 12px; color: #4A5568; margin-bottom: 5px;">
-      <b>Indicateurs clés (2025)</b>
-    </p>
-    <ul style="font-size: 12px; padding-left: 18px; margin: 0; color: #2D3748;">
-      <li>Superficie totale : <b id="surface-emape" style="color: #E53E3E;">—</b> ha</li>
-      <li>Taux d'expansion : <b id="taux-expansion">—</b> %</li>
-      <li>Pertes forestières : <b id="pertes-foret">—</b> ha</li>
-    </ul>
-    <button class="btn-gps" onclick="getLocation()">MA POSITION GPS (TERRAIN)</button>
-    <div id="status">Puce GPS en attente...</div>
-    <div id="date-maj" class="meta-maj">Mise à jour : —</div>
+  <div class="top-bar">
+    <div class="header-card">
+      <div class="header-top">
+        <div>
+          <h1 class="app-title">Observatoire EMAPE — Daoukro</h1>
+          <p class="app-subtitle">Suivi spatio-temporel (2015–2025) &amp; appui terrain</p>
+        </div>
+        <span id="networkBadge" class="status-badge">En ligne</span>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Sites détectés</div>
+          <div id="statSites" class="stat-value">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Surface (ha)</div>
+          <div id="statArea" class="stat-value">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Dernière maj</div>
+          <div id="statUpdated" class="stat-value">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="alertBanner" class="alert-banner" role="alert">
+      <span id="alertText">Zone d'alerte EMAPE identifiée à Daoukro.</span>
+    </div>
   </div>
 
-  <div class="alert-box">
-    <h4 style="margin: 0 0 5px 0; color: #C53030; font-size: 13px;">
-      ALERTE NOUVEAU SITE DÉTECTÉ
-    </h4>
-    <p id="alert-summary" style="margin: 0; font-size: 11px; color: #2D3748; line-height: 1.4;">
-      Secteur : <b>Daoukro Nord-Est (N'Zi)</b><br>
-      Extension détectée : <b style="color: #E53E3E;">+ 4.8 ha</b><br>
-      Dernier passage satellite : <b>Février 2025</b>
-    </p>
-    <button class="btn-alert" onclick="zoomToAlert()">ZOOMER SUR L'ALERTE</button>
+  <div class="bottom-controls">
+    <div class="btn-group">
+      <button id="btnAlertZoom" type="button" class="action-btn alert-btn">
+        ZOOMER SUR L'ALERTE
+      </button>
+      <button id="btnGps" type="button" class="action-btn gps-btn">
+        MA POSITION GPS (TERRAIN)
+      </button>
+    </div>
+
+    <div id="gpsReadout" class="gps-readout">
+      GPS terrain : <strong>en attente</strong>
+    </div>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+
   <script>
-    const DATA_BASE_PATH = './'; // Utilisez './web_sig_data/' si les fichiers sont dans web_sig_data/
+    // Chemin vers les fichiers générés par scripts/update_emape.py
+    const DATA_BASE_PATH = "./web_sig_data/";
+    const STATS_URL = `${DATA_BASE_PATH}Stats_WebSIG.json`;
+    const SITES_URL = `${DATA_BASE_PATH}Sites_WebSIG.geojson`;
 
-    var map = L.map('map', { zoomControl: true }).setView([7.15, -3.98], 12);
-    var osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // Centre par défaut : Sous-préfecture de Daoukro (Région de l'Iffou)
+    const DAOUKRO_CENTER = [7.058, -3.963];
+    const DEFAULT_ZOOM = 11;
+
+    const map = L.map("map", {
+      center: DAOUKRO_CENTER,
+      zoom: DEFAULT_ZOOM,
+      zoomControl: true
+    });
+
+    const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
-      attribution: '© OpenStreetMap | CURAT UFHB'
+      attribution: "&copy; OpenStreetMap contributors"
     }).addTo(map);
 
-    var esriSatellite = L.tileLayer(
-      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      { attribution: 'Tiles © Esri & USGS' }
+    const satelliteLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      {
+        maxZoom: 19,
+        attribution: "Tiles &copy; Esri"
+      }
     );
 
-    var baseMaps = {
-      "Plan OpenStreetMap": osmLayer,
-      "Vue Satellite HD": esriSatellite
-    };
-    L.control.layers(baseMaps).addTo(map);
+    L.control.layers(
+      {
+        "Plan (OpenStreetMap)": osmLayer,
+        "Imagerie satellite": satelliteLayer
+      },
+      {},
+      { position: "topright" }
+    ).addTo(map);
 
-    function formatFr(val) {
-      if (val === null || val === undefined || isNaN(Number(val))) return '—';
-      return Number(val).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+    const sitesLayerGroup = L.layerGroup().addTo(map);
+
+    let alertTarget = {
+      lat: 7.058,
+      lng: -3.963,
+      zoom: 14,
+      label: "Alerte prioritaire — Secteur Daoukro"
+    };
+
+    let gpsMarker = null;
+    let gpsAccuracyCircle = null;
+
+    const statSitesEl = document.getElementById("statSites");
+    const statAreaEl = document.getElementById("statArea");
+    const statUpdatedEl = document.getElementById("statUpdated");
+    const alertBannerEl = document.getElementById("alertBanner");
+    const alertTextEl = document.getElementById("alertText");
+    const gpsReadoutEl = document.getElementById("gpsReadout");
+    const networkBadgeEl = document.getElementById("networkBadge");
+
+    function updateNetworkBadge() {
+      const online = navigator.onLine;
+      networkBadgeEl.textContent = online ? "En ligne" : "Hors-ligne";
+      networkBadgeEl.classList.toggle("offline", !online);
     }
 
-    fetch(DATA_BASE_PATH + 'Stats_WebSIG.json')
-      .then(r => {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(data => {
-        var props = Array.isArray(data)
-          ? (data[0].properties || data[0])
-          : (data.features && data.features.length ? data.features[0].properties : data);
+    window.addEventListener("online", updateNetworkBadge);
+    window.addEventListener("offline", updateNetworkBadge);
+    updateNetworkBadge();
 
-        if (props) {
-          document.getElementById('surface-emape').textContent = formatFr(props.surface_emape_ha);
-          document.getElementById('taux-expansion').textContent = formatFr(props.taux_expansion_pct);
-          document.getElementById('pertes-foret').textContent = formatFr(props.pertes_foret_ha);
-          if (props.date_maj) {
-            document.getElementById('date-maj').textContent = 'Mise à jour : ' + props.date_maj;
+    function formatNumber(val, decimals = 0) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return "—";
+      return Number(val).toLocaleString("fr-FR", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function applyStats(stats) {
+      if (!stats || typeof stats !== "object") return;
+
+      const totalSites =
+        stats.total_sites ??
+        stats.nb_sites ??
+        stats.sites_count ??
+        stats.count ??
+        null;
+
+      const totalArea =
+        stats.surface_totale_ha ??
+        stats.total_area_ha ??
+        stats.area_ha ??
+        stats.surface_ha ??
+        null;
+
+      const updated =
+        stats.date_mise_a_jour ??
+        stats.last_updated ??
+        stats.updated_at ??
+        stats.periode ??
+        null;
+
+      statSitesEl.textContent = totalSites !== null ? formatNumber(totalSites, 0) : "—";
+      statAreaEl.textContent = totalArea !== null ? formatNumber(totalArea, 1) : "—";
+      statUpdatedEl.textContent = updated ? String(updated) : "—";
+
+      const alertObj = stats.alerte_prioritaire || stats.alert || null;
+      if (alertObj && typeof alertObj.lat === "number" && typeof alertObj.lng === "number") {
+        alertTarget = {
+          lat: alertObj.lat,
+          lng: alertObj.lng,
+          zoom: alertObj.zoom || 14,
+          label: alertObj.message || alertObj.nom || "Alerte prioritaire détectée"
+        };
+        alertTextEl.textContent = alertTarget.label;
+        alertBannerEl.classList.add("visible");
+      }
+    }
+
+    function renderSitesGeoJson(geojson) {
+      sitesLayerGroup.clearLayers();
+      if (!geojson || !Array.isArray(geojson.features) || geojson.features.length === 0) {
+        return;
+      }
+
+      let foundAlertFromFeature = false;
+
+      const layer = L.geoJSON(geojson, {
+        pointToLayer: (feature, latlng) => {
+          const props = feature.properties || {};
+          const isAlert = Boolean(props.alerte || props.alert || props.prioritaire);
+
+          return L.circleMarker(latlng, {
+            radius: isAlert ? 8 : 6,
+            fillColor: isAlert ? "#ef4444" : "#f59e0b",
+            color: "#ffffff",
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.9
+          });
+        },
+        style: (feature) => {
+          const props = feature.properties || {};
+          const isAlert = Boolean(props.alerte || props.alert || props.prioritaire);
+          return {
+            color: isAlert ? "#ef4444" : "#f59e0b",
+            weight: 2,
+            fillColor: isAlert ? "#ef4444" : "#f59e0b",
+            fillOpacity: 0.35
+          };
+        },
+        onEachFeature: (feature, leafletLayer) => {
+          const props = feature.properties || {};
+          const nom = props.nom || props.name || props.id || "Site EMAPE";
+          const superficie = props.superficie_ha ?? props.area_ha ?? null;
+          const annee = props.annee ?? props.year ?? "";
+
+          let popupHtml = `<strong>${nom}</strong>`;
+          if (annee) popupHtml += `<br/>Période / Année : ${annee}`;
+          if (superficie !== null) popupHtml += `<br/>Surface : ${formatNumber(superficie, 2)} ha`;
+          leafletLayer.bindPopup(popupHtml);
+
+          if (!foundAlertFromFeature && (props.alerte || props.alert || props.prioritaire)) {
+            const bounds = leafletLayer.getBounds ? leafletLayer.getBounds() : null;
+            const center = bounds && bounds.isValid() ? bounds.getCenter() : leafletLayer.getLatLng();
+            if (center) {
+              alertTarget = {
+                lat: center.lat,
+                lng: center.lng,
+                zoom: 14,
+                label: `Alerte : ${nom}`
+              };
+              alertTextEl.textContent = alertTarget.label;
+              alertBannerEl.classList.add("visible");
+              foundAlertFromFeature = true;
+            }
           }
         }
-      })
-      .catch(err => {
-        console.error('Erreur stats :', err);
-        document.getElementById('date-maj').textContent = 'Mise à jour : données locales/indisponibles';
       });
 
-    fetch(DATA_BASE_PATH + 'Sites_WebSIG.geojson')
-      .then(r => {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(data => {
-        if (!data || !Array.isArray(data.features)) return;
-        L.geoJSON(data, {
-          pointToLayer: (feature, latlng) => {
-            if (feature.geometry && feature.geometry.type === 'Point') {
-              return L.circleMarker(latlng, {
-                radius: 10, color: 'red', fillColor: '#FF00FF', fillOpacity: 0.7
-              });
-            }
-            return L.circleMarker(latlng, {
-              radius: 10, color: 'red', fillColor: '#FF00FF', fillOpacity: 0.7
-            });
-          },
-          onEachFeature: (feature, layer) => {
-            var p = feature.properties || {};
-            layer.bindPopup(
-              `<b>${p.nom || 'Site EMAPE'}</b><br>` +
-              `Surface : ${formatFr(p.surface_ha)} ha<br>` +
-              `Statut : ${p.statut || 'Actif'}`
-            );
-          }
-        }).addTo(map);
-      })
-      .catch(err => console.error('Erreur sites :', err));
+      layer.addTo(sitesLayerGroup);
 
-    function getLocation() {
-      var status = document.getElementById('status');
-      if (navigator.geolocation) {
-        status.innerHTML = 'Recherche du signal satellite...';
-        navigator.geolocation.getCurrentPosition(showPosition, showError, {
+      if (statSitesEl.textContent === "—") {
+        statSitesEl.textContent = formatNumber(geojson.features.length, 0);
+      }
+    }
+
+    async function loadWebSigData() {
+      try {
+        const statsRes = await fetch(STATS_URL, { cache: "no-store" });
+        if (statsRes.ok) {
+          const statsData = await statsRes.json();
+          applyStats(statsData);
+        }
+      } catch (err) {
+        console.warn("Chargement Stats_WebSIG.json impossible :", err);
+      }
+
+      try {
+        const sitesRes = await fetch(SITES_URL, { cache: "no-store" });
+        if (sitesRes.ok) {
+          const sitesData = await sitesRes.json();
+          renderSitesGeoJson(sitesData);
+        }
+      } catch (err) {
+        console.warn("Chargement Sites_WebSIG.geojson impossible :", err);
+      }
+    }
+
+    document.getElementById("btnAlertZoom").addEventListener("click", () => {
+      map.flyTo([alertTarget.lat, alertTarget.lng], alertTarget.zoom, {
+        duration: 0.9
+      });
+    });
+
+    document.getElementById("btnGps").addEventListener("click", () => {
+      if (!("geolocation" in navigator)) {
+        gpsReadoutEl.innerHTML = "GPS : <strong>non supporté sur cet appareil</strong>";
+        return;
+      }
+
+      if (window.location.protocol !== "https:" && window.location.hostname !== "localhost") {
+        gpsReadoutEl.innerHTML = "GPS : <strong>HTTPS requis pour le positionnement</strong>";
+        return;
+      }
+
+      gpsReadoutEl.innerHTML = "GPS : <strong>recherche de la position...</strong>";
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          const accRounded = Math.round(accuracy);
+
+          if (gpsMarker) {
+            map.removeLayer(gpsMarker);
+          }
+          if (gpsAccuracyCircle) {
+            map.removeLayer(gpsAccuracyCircle);
+          }
+
+          gpsMarker = L.circleMarker([latitude, longitude], {
+            radius: 8,
+            fillColor: "#22c55e",
+            color: "#ffffff",
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.95
+          })
+            .addTo(map)
+            .bindPopup(`Position terrain<br/>Précision : ±${accRounded} m`)
+            .openPopup();
+
+          gpsAccuracyCircle = L.circle([latitude, longitude], {
+            radius: accuracy,
+            color: "#22c55e",
+            weight: 1,
+            fillColor: "#22c55e",
+            fillOpacity: 0.14
+          }).addTo(map);
+
+          map.flyTo([latitude, longitude], Math.max(map.getZoom(), 15), {
+            duration: 0.9
+          });
+
+          gpsReadoutEl.innerHTML =
+            `GPS : <strong>${latitude.toFixed(5)}, ${longitude.toFixed(5)}</strong> (±${accRounded} m)`;
+        },
+        (err) => {
+          let message = "position indisponible";
+          if (err.code === err.PERMISSION_DENIED) message = "autorisation refusée";
+          else if (err.code === err.POSITION_UNAVAILABLE) message = "signal GPS indisponible";
+          else if (err.code === err.TIMEOUT) message = "délai dépassé";
+
+          gpsReadoutEl.innerHTML = `GPS : <strong>${message}</strong>`;
+        },
+        {
           enableHighAccuracy: true,
-          timeout: 15000,
+          timeout: 12000,
           maximumAge: 0
-        });
-      } else {
-        status.innerHTML = "La géolocalisation n'est pas supportée par ce navigateur.";
-      }
-    }
+        }
+      );
+    });
 
-    function showPosition(position) {
-      var lat = position.coords.latitude;
-      var lng = position.coords.longitude;
-      var acc = position.coords.accuracy;
-      document.getElementById('status').innerHTML =
-        '<b>GPS Fixé !</b> Précision : ' + acc.toFixed(1) + ' m';
-      L.marker([lat, lng]).addTo(map)
-        .bindPopup(
-          '<b>Agent de Contrôle Terrain</b><br>' +
-          'Lat : ' + lat.toFixed(5) + '<br>' +
-          'Lon : ' + lng.toFixed(5) + '<br>' +
-          'Précision : ' + acc.toFixed(1) + ' m'
-        ).openPopup();
-      map.setView([lat, lng], 15);
-    }
+    loadWebSigData();
 
-    function showError(error) {
-      var status = document.getElementById('status');
-      switch (error.code) {
-        case error.PERMISSION_DENIED:
-          status.innerHTML = "Accès GPS refusé par l'utilisateur.";
-          break;
-        case error.POSITION_UNAVAILABLE:
-          status.innerHTML = 'Signal GPS indisponible.';
-          break;
-        case error.TIMEOUT:
-          status.innerHTML = "Délai d'attente GPS dépassé.";
-          break;
-        default:
-          status.innerHTML = 'Erreur GPS inconnue.';
-      }
-    }
-
-    function zoomToAlert() {
-      fetch(DATA_BASE_PATH + 'Sites_WebSIG.geojson')
-        .then(r => r.json())
-        .then(data => {
-          if (data && Array.isArray(data.features) && data.features.length > 0) {
-            var feat = data.features[0];
-            var geom = feat.geometry;
-            var lat, lng;
-            if (geom && geom.type === 'Point' && Array.isArray(geom.coordinates)) {
-              lng = geom.coordinates[0];
-              lat = geom.coordinates[1];
-            } else {
-              var tmpLayer = L.geoJSON(feat);
-              var center = tmpLayer.getBounds().getCenter();
-              lat = center.lat;
-              lng = center.lng;
-            }
-            var p = feat.properties || {};
-            map.setView([lat, lng], 15);
-            L.popup()
-              .setLatLng([lat, lng])
-              .setContent(
-                `<b>${p.nom || 'Alerte EMAPE'}</b><br>` +
-                `Surface : ${formatFr(p.surface_ha)} ha`
-              )
-              .openOn(map);
-          }
-        })
-        .catch(err => console.error('Erreur zoom alerte :', err));
+    // Enregistrement du Service Worker uniquement en contexte HTTP/HTTPS
+    if (
+      "serviceWorker" in navigator &&
+      (window.location.protocol === "https:" || window.location.hostname === "localhost")
+    ) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker
+          .register("./sw.js", { scope: "./" })
+          .catch((err) => {
+            console.warn("Enregistrement du Service Worker ignoré :", err);
+          });
+      });
     }
   </script>
 </body>
